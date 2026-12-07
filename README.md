@@ -4,7 +4,7 @@ A powerful, modular Python package for Kalman filtering, multi-sensor fusion, an
 
 [![Tests](https://img.shields.io/badge/pytest-passing-brightgreen)](tests/)
 [![Ruff](https://img.shields.io/badge/code%20style-ruff-black)](pyproject.toml)
-[![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.12+-blue.svg)](pyproject.toml)
 
 - [docs/theory.md](docs/theory.md) – mathematical formulation, estimator derivations, and consistency diagnostics
 - [docs/implementation.md](docs/implementation.md) – architecture, protocols, extensible designs, and conventions

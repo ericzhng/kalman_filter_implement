@@ -7,12 +7,12 @@ name = "kalman-filter"
 version = "0.1.0"
 description = "Modular Kalman filter and extended Kalman filter with multi-channel support."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
 examples = ["matplotlib>=3.7"]
-dev = ["pytest>=8", "ruff>=0.5", "scipy>=1.10"]
+dev = ["pytest>=8", "ruff>=0.5", "scipy>=1.10", "mypy>=1.10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -20,6 +20,11 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
 
 [tool.ruff]
 line-length = 100
