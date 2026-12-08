@@ -27,7 +27,10 @@ __all__ = ["numerical_jacobian"]
 
 
 def numerical_jacobian(
-    fun: Callable[[FloatArray], FloatArray], x: FloatArray, eps: float = 1e-6
+    fun: Callable[[FloatArray], FloatArray],
+    x: FloatArray,
+    eps: float = 1e-6,
+    difference: Callable[[FloatArray, FloatArray], FloatArray] | None = None,
 ) -> FloatArray:
     r"""Approximates the Jacobian of ``fun`` at ``x`` by central differences.
 
@@ -35,6 +38,7 @@ def numerical_jacobian(
         fun: Vector function mapping shape ``(n,)`` to shape ``(m,)``.
         x: Evaluation point, shape ``(n,)``.
         eps: Relative step size.
+        difference: Optional subtraction of two outputs, e.g. one that wraps angles.
 
     Returns:
         Jacobian matrix with shape ``(m, n)``.
@@ -45,5 +49,7 @@ def numerical_jacobian(
         step = eps * max(1.0, abs(x[i]))
         dx = np.zeros_like(x)
         dx[i] = step
-        cols.append((np.asarray(fun(x + dx)) - np.asarray(fun(x - dx))) / (2.0 * step))
+        upper, lower = np.asarray(fun(x + dx)), np.asarray(fun(x - dx))
+        delta = upper - lower if difference is None else difference(upper, lower)
+        cols.append(delta / (2.0 * step))
     return np.stack(cols, axis=1)

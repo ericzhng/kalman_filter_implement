@@ -11,11 +11,12 @@ Copyright: (c) 2026 Hui Zhang. All rights reserved.
 """
 
 import logging
+from functools import partial
 
 import numpy as np
 
 from kalman_filter.models.nonlinear import NonlinearModel
-from kalman_filter.models.sensors import wrap_angle
+from kalman_filter.models.sensors import bearing_residual, wrap_angle
 from kalman_filter.types import FloatArray
 
 logger = logging.getLogger(__name__)
@@ -103,7 +104,14 @@ class GPSIMUNavigationModel(NonlinearModel):
         # Measurement noise covariance R
         R = np.diag([gps_pos_std**2, gps_pos_std**2, gps_vel_std**2, gps_vel_std**2])
 
-        super().__init__(f=f_nav, h=h_nav, Q=Q, R=R, h_jac=h_jac)
+        super().__init__(
+            f=f_nav,
+            h=h_nav,
+            Q=Q,
+            R=R,
+            h_jac=h_jac,
+            state_residual_fn=partial(bearing_residual, angle_indices=[6]),
+        )
 
 
 class AttitudeHeadingModel(NonlinearModel):
@@ -216,4 +224,10 @@ class AttitudeHeadingModel(NonlinearModel):
             ]
         )
 
-        super().__init__(f=f_att, h=h_att, Q=Q, R=R)
+        super().__init__(
+            f=f_att,
+            h=h_att,
+            Q=Q,
+            R=R,
+            state_residual_fn=partial(bearing_residual, angle_indices=[0, 1, 2]),
+        )

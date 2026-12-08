@@ -25,7 +25,12 @@ from numpy.typing import NDArray
 
 from kalman_filter.filters.base import BaseFilter
 from kalman_filter.localization import gaspari_cohn
-from kalman_filter.models.base import StateSpaceModel
+from kalman_filter.models.base import (
+    StateSpaceModel,
+    align_points,
+    state_difference,
+    wrap_state,
+)
 from kalman_filter.types import FloatArray, GaussianState
 
 logger = logging.getLogger(__name__)
@@ -94,10 +99,19 @@ class EnsembleKalmanFilter(BaseFilter):
         )
         self._sync()
 
+    def _aligned(self) -> FloatArray:
+        r"""Returns the ensemble with angle states on a common branch.
+
+        Returns:
+            Aligned members, shape ``(N, n)``.
+        """
+        return align_points(self.ensemble, lambda a, b: state_difference(self.model, a, b))
+
     def _sync(self) -> None:
         r"""Refreshes ``x`` and ``P`` from the ensemble sample statistics."""
-        self.x = self.ensemble.mean(axis=0)
-        self.P = np.atleast_2d(np.cov(self.ensemble, rowvar=False))
+        members = self._aligned()
+        self.x = wrap_state(self.model, members.mean(axis=0))
+        self.P = np.atleast_2d(np.cov(members, rowvar=False))
 
     def _transition_matrix(self, u: FloatArray | None) -> FloatArray:
         r"""Not used: the ensemble replaces linearisation.
@@ -152,8 +166,10 @@ class EnsembleKalmanFilter(BaseFilter):
         for count, j in enumerate(observed):
             if count:  # the previous channel moved the ensemble
                 predicted = np.array([self.model.measure(x) for x in self.ensemble])
-            b = predicted[:, j] - predicted[:, j].mean()
-            A = self.ensemble - self.ensemble.mean(axis=0)
+            aligned = align_points(predicted, self.model.residual)
+            b = aligned[:, j] - aligned[:, j].mean()
+            members = self._aligned()
+            A = members - members.mean(axis=0)
             variance = b @ b / (N - 1) + self.model.R[j, j]
             gain = taper[:, j] * (A.T @ b / (N - 1)) / variance
             nu_i = np.array(
@@ -186,7 +202,8 @@ class EnsembleKalmanFilter(BaseFilter):
         N = self.ensemble.shape[0]
         R = self.model.R[np.ix_(observed, observed)]
         Y_full = np.array([self.model.measure(x) for x in self.ensemble])
-        Y = Y_full[:, observed]
+        Y_aligned = align_points(Y_full, self.model.residual)
+        Y = Y_aligned[:, observed]
         B = Y - Y.mean(axis=0)
         S = B.T @ B / (N - 1) + R
 
@@ -194,7 +211,8 @@ class EnsembleKalmanFilter(BaseFilter):
         z_pert = np.tile(z, (N, 1))
         z_pert[:, observed] += v
         if self.localization_matrix is None:
-            A = self.ensemble - self.ensemble.mean(axis=0)
+            members = self._aligned()
+            A = members - members.mean(axis=0)
             K = np.linalg.solve(S, B.T @ A / (N - 1)).T
             nu_i = np.array(
                 [
@@ -206,11 +224,12 @@ class EnsembleKalmanFilter(BaseFilter):
         else:
             self._serial_update(z_pert, Y_full, observed, self.localization_matrix)
         if self.inflation > 1.0:
-            mean = self.ensemble.mean(axis=0)
-            self.ensemble = mean + np.sqrt(self.inflation) * (self.ensemble - mean)
+            members = self._aligned()
+            mean = members.mean(axis=0)
+            self.ensemble = mean + np.sqrt(self.inflation) * (members - mean)
         self._sync()
 
-        nu = self.model.residual(z, Y_full.mean(axis=0))[observed]
+        nu = self.model.residual(z, Y_aligned.mean(axis=0))[observed]
         self.last_innovation[observed] = nu
         self.last_nis = float(nu @ np.linalg.solve(S, nu))
         return self.state

@@ -4,8 +4,7 @@ Description: Navigation and sensor-fusion applications.
     - :class:`GPSIMUNavigationModel`: 50 Hz IMU with 1 Hz GPS and an outage; EKF, UKF and the
       RTS smoother.
     - :class:`AttitudeHeadingModel`: EKF, IEKF and UKF converging from a large attitude error.
-    The models wrap angles but the UKF and RTS smoother average them linearly, so both
-    trajectories keep every angle well inside ``(-pi, pi)``. See docs/examples.md.
+    See docs/examples.md.
 
 Author: Hui Zhang
 Contact: buaa.zhanghui@gmail.com

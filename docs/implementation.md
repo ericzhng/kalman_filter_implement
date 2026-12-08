@@ -93,6 +93,24 @@ Applying this via Schur product $P_{xy} \leftarrow P_{xy} \odot L_{xy}$ eliminat
 diagonal $R$ and calls `measure` $N \cdot m$ times per update. Without localization the channels
 are assimilated jointly.
 
+### 5. Angle States and Measurements
+
+Angles are declared through two subtraction functions on `NonlinearModel`:
+
+- `residual_fn(z, z_pred)` for angle measurements (bearing, azimuth).
+- `state_residual_fn(a, b)` for angle states (heading, attitude).
+
+```python
+from functools import partial
+
+model = NonlinearModel(f, h, Q, R, state_residual_fn=partial(bearing_residual, angle_indices=[2]))
+```
+
+The filters, the RTS smoother and the numerical Jacobians use these for every difference, and the
+UKF and EnKF align sigma points or members to a common branch before averaging. This assumes the
+spread stays within half a turn. A custom `StateSpaceModel` may omit `state_residual`, in which
+case states are subtracted plainly.
+
 ## Testing & Quality Assurance
 
 Run the test suite:

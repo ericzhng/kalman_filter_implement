@@ -3,8 +3,7 @@ r"""Module: examples.robotics_slip_slam
 Description: Robotics applications.
     - :class:`WheeledRobotSlipModel`: EKF, UKF and EnKF detecting a sudden left-wheel slip.
     - :class:`EKFSLAMModel`: EKF, IEKF and UKF SLAM with a field-of-view limited sensor.
-    The models wrap angles but the UKF and EnKF average them linearly, so the robot weaves
-    instead of circling and the sensor does not see directly behind. See docs/examples.md.
+    See docs/examples.md.
 
 Author: Hui Zhang
 Contact: buaa.zhanghui@gmail.com

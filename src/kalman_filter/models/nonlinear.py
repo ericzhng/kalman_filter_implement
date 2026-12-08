@@ -43,6 +43,8 @@ class NonlinearModel:
         f_jac: Optional analytic Jacobian of ``f`` w.r.t. ``x``, called as ``(x, u)``.
         h_jac: Optional analytic Jacobian of ``h``, called as ``(x)``.
         residual_fn: Optional innovation function, e.g. to wrap bearing angles.
+        state_residual_fn: Optional state difference ``(a, b) -> a - b`` that wraps angle
+            states. Required for angle states that can cross the branch cut.
     """
 
     def __init__(
@@ -54,6 +56,7 @@ class NonlinearModel:
         f_jac: Callable[[FloatArray, FloatArray | None], FloatArray] | None = None,
         h_jac: Callable[[FloatArray], FloatArray] | None = None,
         residual_fn: ResidualFn | None = None,
+        state_residual_fn: ResidualFn | None = None,
     ) -> None:
         self._f = f
         self._h = h
@@ -62,6 +65,7 @@ class NonlinearModel:
         self._f_jac = f_jac
         self._h_jac = h_jac
         self._residual_fn = residual_fn
+        self._state_residual_fn = state_residual_fn
 
     @property
     def state_dim(self) -> int:
@@ -118,6 +122,20 @@ class NonlinearModel:
             return self._residual_fn(z, z_pred)
         return z - z_pred
 
+    def state_residual(self, a: FloatArray, b: FloatArray) -> FloatArray:
+        r"""Computes ``a - b`` in state space, using ``state_residual_fn`` if provided.
+
+        Args:
+            a: State, shape ``(n,)``.
+            b: State, shape ``(n,)``.
+
+        Returns:
+            The difference, shape ``(n,)``.
+        """
+        if self._state_residual_fn is not None:
+            return self._state_residual_fn(a, b)
+        return a - b
+
     def state_jacobian(self, x: FloatArray, u: FloatArray | None = None) -> FloatArray:
         r"""Computes the Jacobian of ``f`` (analytic if given, else numerical).
 
@@ -130,7 +148,7 @@ class NonlinearModel:
         """
         if self._f_jac is not None:
             return np.asarray(self._f_jac(x, u), dtype=float)
-        return numerical_jacobian(lambda s: self.propagate(s, u), x)
+        return numerical_jacobian(lambda s: self.propagate(s, u), x, difference=self.state_residual)
 
     def measurement_jacobian(self, x: FloatArray) -> FloatArray:
         r"""Computes the Jacobian of ``h`` (analytic if given, else numerical).
@@ -143,4 +161,4 @@ class NonlinearModel:
         """
         if self._h_jac is not None:
             return np.asarray(self._h_jac(x), dtype=float)
-        return numerical_jacobian(self.measure, x)
+        return numerical_jacobian(self.measure, x, difference=self.residual)

@@ -15,7 +15,12 @@ import logging
 import numpy as np
 
 from kalman_filter.filters.base import BaseFilter
-from kalman_filter.models.base import StateSpaceModel
+from kalman_filter.models.base import (
+    StateSpaceModel,
+    align_points,
+    state_difference,
+    wrap_state,
+)
 from kalman_filter.types import FloatArray, GaussianState
 
 logger = logging.getLogger(__name__)
@@ -129,7 +134,10 @@ class UnscentedKalmanFilter(BaseFilter):
             The predicted Gaussian belief.
         """
         sigmas = self.compute_sigma_points(self.x, self.P)
-        sigmas_f = np.array([self.model.propagate(s, u) for s in sigmas])
+        sigmas_f = align_points(
+            np.array([self.model.propagate(s, u) for s in sigmas]),
+            lambda a, b: state_difference(self.model, a, b),
+        )
 
         # Reconstruct predicted mean
         x_pred = np.sum(self.wm[:, None] * sigmas_f, axis=0)
@@ -139,7 +147,7 @@ class UnscentedKalmanFilter(BaseFilter):
         P_pred = (diff_x.T * self.wc) @ diff_x + self.model.Q
         P_pred = 0.5 * (P_pred + P_pred.T)
 
-        self.x = x_pred
+        self.x = wrap_state(self.model, x_pred)
         self.P = P_pred
         return self.state
 
@@ -161,7 +169,9 @@ class UnscentedKalmanFilter(BaseFilter):
             return self.state
 
         sigmas = self.compute_sigma_points(self.x, self.P)
-        z_full_sigmas = np.array([self.model.measure(s) for s in sigmas])
+        z_full_sigmas = align_points(
+            np.array([self.model.measure(s) for s in sigmas]), self.model.residual
+        )
         z_obs_sigmas = z_full_sigmas[:, observed]
 
         # Predicted measurement mean
@@ -180,12 +190,11 @@ class UnscentedKalmanFilter(BaseFilter):
         K = np.linalg.solve(S, Pxz.T).T
 
         # True measurement innovation
-        z_pred_full = np.empty(self.model.meas_dim)
-        z_pred_full[observed] = z_pred_obs
+        z_pred_full = np.sum(self.wm[:, None] * z_full_sigmas, axis=0)
         nu_obs = self.model.residual(z, z_pred_full)[observed]
 
         # Posterior state and covariance
-        self.x = self.x + K @ nu_obs
+        self.x = wrap_state(self.model, self.x + K @ nu_obs)
         self.P = self.P - K @ S @ K.T
         self.P = 0.5 * (self.P + self.P.T)
 

@@ -89,10 +89,8 @@ Sections 6-11 each exercise one module of `kalman_filter.applications`. Figures 
 come from the fixed seeds in the scripts; they illustrate behaviour on these scenarios and are
 not a general ranking of the filters.
 
-> **Angle states:** the application models wrap angles to $[-\pi, \pi)$, but the UKF, EnKF and
-> RTS smoother average and subtract them linearly. The navigation and robotics scenarios keep
-> headings and bearings away from $\pm\pi$; do the same, or add circular statistics, before
-> reusing these scripts on trajectories that cross it.
+> **Angle states:** the filters and smoother handle headings that cross $\pm\pi$, but `rmse`,
+> `mae` and `nees` subtract plainly. Wrap angle errors with `wrap_angle` before scoring such runs.
 
 ## 6. 3D Radar Tracking Through an Outage
 

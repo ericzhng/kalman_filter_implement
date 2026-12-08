@@ -10,11 +10,12 @@ Copyright: (c) 2026 Hui Zhang. All rights reserved.
 """
 
 import logging
+from functools import partial
 
 import numpy as np
 
 from kalman_filter.models.nonlinear import NonlinearModel
-from kalman_filter.models.sensors import wrap_angle
+from kalman_filter.models.sensors import bearing_residual, wrap_angle
 from kalman_filter.types import FloatArray
 
 logger = logging.getLogger(__name__)
@@ -102,7 +103,14 @@ class WheeledRobotSlipModel(NonlinearModel):
         )
         R = np.diag([meas_pos_std**2, meas_pos_std**2, meas_heading_std**2])
 
-        super().__init__(f=f_slip, h=h_pose, Q=Q, R=R, residual_fn=res_pose)
+        super().__init__(
+            f=f_slip,
+            h=h_pose,
+            Q=Q,
+            R=R,
+            residual_fn=res_pose,
+            state_residual_fn=partial(bearing_residual, angle_indices=[2]),
+        )
 
 
 class EKFSLAMModel(NonlinearModel):
@@ -218,4 +226,12 @@ class EKFSLAMModel(NonlinearModel):
             r_diag.extend([range_noise_std**2, bearing_noise_std**2])
         R = np.diag(r_diag)
 
-        super().__init__(f=f_slam, h=h_slam, Q=Q, R=R, h_jac=h_jac, residual_fn=res_slam)
+        super().__init__(
+            f=f_slam,
+            h=h_slam,
+            Q=Q,
+            R=R,
+            h_jac=h_jac,
+            residual_fn=res_slam,
+            state_residual_fn=partial(bearing_residual, angle_indices=[2]),
+        )

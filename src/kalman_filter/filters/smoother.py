@@ -13,7 +13,7 @@ import logging
 
 import numpy as np
 
-from kalman_filter.models.base import StateSpaceModel
+from kalman_filter.models.base import StateSpaceModel, state_difference, wrap_state
 from kalman_filter.types import FilterResult, FloatArray, SmootherResult
 
 logger = logging.getLogger(__name__)
@@ -79,8 +79,8 @@ def rts_smooth(
         smoother_gains[k] = C_k
 
         # Smoothed state update
-        err = smoothed_means[k + 1] - filter_result.predicted_means[k + 1]
-        smoothed_means[k] = filter_result.filtered_means[k] + C_k @ err
+        err = state_difference(model, smoothed_means[k + 1], filter_result.predicted_means[k + 1])
+        smoothed_means[k] = wrap_state(model, filter_result.filtered_means[k] + C_k @ err)
 
         # Smoothed covariance update
         cov_err = smoothed_covs[k + 1] - P_pred_next

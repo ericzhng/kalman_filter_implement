@@ -12,7 +12,7 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
-from kalman_filter.models.base import StateSpaceModel
+from kalman_filter.models.base import StateSpaceModel, wrap_state
 from kalman_filter.types import FilterResult, FloatArray, GaussianState
 
 logger = logging.getLogger(__name__)
@@ -85,7 +85,7 @@ class BaseFilter(ABC):
             The predicted belief.
         """
         F = self._transition_matrix(u)
-        self.x = self.model.propagate(self.x, u)
+        self.x = wrap_state(self.model, self.model.propagate(self.x, u))
         self.P = F @ self.P @ F.T + self.model.Q
         self.P = 0.5 * (self.P + self.P.T)
         return self.state
@@ -114,7 +114,7 @@ class BaseFilter(ABC):
         K = np.linalg.solve(S, H @ self.P).T
         eye = np.eye(self.model.state_dim)
         IKH = eye - K @ H
-        self.x = self.x + K @ nu
+        self.x = wrap_state(self.model, self.x + K @ nu)
         self.P = IKH @ self.P @ IKH.T + K @ R @ K.T  # Joseph form
         self.P = 0.5 * (self.P + self.P.T)
 

@@ -14,7 +14,7 @@ import logging
 import numpy as np
 
 from kalman_filter.filters.base import BaseFilter
-from kalman_filter.models.base import StateSpaceModel
+from kalman_filter.models.base import StateSpaceModel, state_difference, wrap_state
 from kalman_filter.types import FloatArray, GaussianState
 
 logger = logging.getLogger(__name__)
@@ -109,8 +109,9 @@ class IteratedExtendedKalmanFilter(BaseFilter):
             K = np.linalg.solve(S, H @ P_prior).T
 
             # Gauss-Newton step
-            eta_next = x_prior + K @ (nu - H @ (x_prior - eta))
-            diff = np.linalg.norm(eta_next - eta)
+            offset = state_difference(self.model, x_prior, eta)
+            eta_next = wrap_state(self.model, x_prior + K @ (nu - H @ offset))
+            diff = np.linalg.norm(state_difference(self.model, eta_next, eta))
             eta = eta_next
             if diff < self.tol:
                 break
