@@ -15,7 +15,6 @@ src/kalman_filter/
 │   ├── robotics.py           WheeledRobotSlipModel, EKFSLAMModel
 │   └── aerospace.py          SphericalRadarTrackingModel, DroneFlightModel
 ├── models/
-
 │   ├── base.py         StateSpaceModel protocol
 │   ├── linear.py       LinearModel, constant_velocity_model
 │   ├── kinematic.py    constant_acceleration_model, coordinated_turn_model, random_walk_model
@@ -39,59 +38,69 @@ tests/                  comprehensive pytest test suite
 ## Design Architecture
 
 ### 1. Separation of Models and Filters
+
 A state-space model defines the physical problem:
-- `propagate(x, u)`: state transition :math:`f(x, u)`.
-- `measure(x)`: observation mapping :math:`h(x)`.
-- `Q`: process noise covariance matrix :math:`(n \times n)`.
-- `R`: measurement noise covariance matrix :math:`(m \times m)`.
+
+- `propagate(x, u)`: state transition $f(x, u)$.
+- `measure(x)`: observation mapping $h(x)$.
+- `Q`: process noise covariance matrix $(n \times n)$.
+- `R`: measurement noise covariance matrix $(m \times m)$.
 - `residual(z, z_pred)`: innovation calculation with optional angular wrapping.
 - Optional Jacobians: `state_jacobian(x, u)` and `measurement_jacobian(x)`.
 
 Filters consume only the `StateSpaceModel` protocol. Any custom simulation, differential equation solver, or physical apparatus implementing this protocol operates seamlessly with all filters.
 
 ### 2. Multi-Channel Sensor Fusion & Missing Data (NaNs)
+
 Multi-sensor systems frequently operate with asynchronous clocks, varying sample rates, and transmission dropouts.
 In `kalman_filter`:
+
 - Measurements are vectors of shape `(m,)` or sequences of shape `(T, m)`.
 - A channel that failed to report at time step `k` is indicated by `NaN`.
 - In `BaseFilter.update()`, `UnscentedKalmanFilter.update()`, and `EnsembleKalmanFilter.update()`:
   - Active indices `observed = np.flatnonzero(~np.isnan(z))` are isolated.
-  - Submatrices :math:`H_{\text{obs}}`, :math:`R_{\text{obs}}`, and :math:`\nu_{\text{obs}}` are extracted.
+  - Submatrices $H_{\text{obs}}$, $R_{\text{obs}}$, and $\nu_{\text{obs}}$ are extracted.
   - The Kalman gain and belief updates proceed cleanly without matrix resizing or error.
   - If all channels are missing at step `k`, the filter propagates the prior without updating.
 
 ### 3. Estimator Taxonomy
 
-| Filter | Class | Propagation | Update Mechanism | Computational Cost |
-|---|---|---|---|---|
-| Linear KF | `KalmanFilter` | :math:`F x + B u` | Exact linear Kalman gain | :math:`O(n^3 + m^3)` |
-| Extended KF | `ExtendedKalmanFilter` | :math:`f(x, u)` | 1st-order Jacobian linearization | :math:`O(n^3 + m^3)` + Jacobians |
-| Iterated EKF | `IteratedExtendedKalmanFilter` | :math:`f(x, u)` | Gauss-Newton iteration on :math:`h(x)` | :math:`O(K \cdot m^3)` |
-| Unscented KF | `UnscentedKalmanFilter` | :math:`2n+1` sigma points | Statistical covariance matching | :math:`O(n^3 + m^3)` |
-| Ensemble KF | `EnsembleKalmanFilter` | :math:`N` ensemble members | Sample covariance + Gaspari-Cohn | :math:`O(N \cdot n + m^3)` |
-| RTS Smoother| `rts_smooth` | Backward recursion | Backward gain :math:`C_k` | :math:`O(T \cdot n^3)` |
+| Filter       | Class                            | Propagation                  | Update Mechanism                         | Computational Cost                 |
+| ------------ | -------------------------------- | ---------------------------- | ---------------------------------------- | ---------------------------------- |
+| Linear KF    | `KalmanFilter`                 | $F x + B u$                | Exact linear Kalman gain                 | $O(n^3 + m^3)$                   |
+| Extended KF  | `ExtendedKalmanFilter`         | $f(x, u)$                  | 1st-order Jacobian linearization         | $O(n^3 + m^3)$ + Jacobians       |
+| Iterated EKF | `IteratedExtendedKalmanFilter` | $f(x, u)$                  | Gauss-Newton iteration on $h(x)$         | $O(K \cdot m^3)$                 |
+| Unscented KF | `UnscentedKalmanFilter`        | $2n+1$ sigma points        | Statistical covariance matching          | $O(n^3 + m^3)$                   |
+| Ensemble KF  | `EnsembleKalmanFilter`         | $N$ ensemble members       | Sample covariance + Gaspari-Cohn         | $O(N \cdot n + m^3)$             |
+| RTS Smoother | `rts_smooth`                   | Backward recursion         | Backward gain $C_k$                      | $O(T \cdot n^3)$                 |
 
 ### 4. Covariance Localization for Data Assimilation
-In large spatial models (e.g., weather or oceanography where :math:`n \ge 40` to :math:`10^6`), finite ensemble sizes (:math:`N \ll n`) introduce spurious cross-correlations at long physical distances.
-`kalman_filter.localization.gaspari_cohn` provides the standard 5th-order Gaspari-Cohn (1999) compact polynomial tapering function:
-.. math::
-    \rho_{xy}(r) = \begin{cases}
-    1 - \frac{5}{3} r^2 + \frac{5}{8} r^3 + \frac{1}{2} r^4 - \frac{1}{4} r^5, & 0 \le r \le 1 \\
-    4 - 5r + \frac{5}{3} r^2 + \frac{5}{8} r^3 - \frac{1}{2} r^4 + \frac{1}{12} r^5 - \frac{2}{3r}, & 1 < r \le 2 \\
-    0, & r > 2
-    \end{cases}
 
-Applying this via Schur product :math:`P_{xy} \leftarrow P_{xy} \odot L_{xy}` eliminates long-distance noise and prevents filter divergence.
+In large spatial models (e.g., weather or oceanography where $n \ge 40$ to $10^6$), finite ensemble sizes ($N \ll n$) introduce spurious cross-correlations at long physical distances.
+`kalman_filter.localization.gaspari_cohn` provides the standard 5th-order Gaspari-Cohn (1999) compact polynomial tapering function:
+
+$$
+\rho_{xy}(r) = \begin{cases}
+1 - \frac{5}{3} r^2 + \frac{5}{8} r^3 + \frac{1}{2} r^4 - \frac{1}{4} r^5, & 0 \le r \le 1 \\
+4 - 5r + \frac{5}{3} r^2 + \frac{5}{8} r^3 - \frac{1}{2} r^4 + \frac{1}{12} r^5 - \frac{2}{3r}, & 1 < r \le 2 \\
+0, & r > 2
+\end{cases}
+$$
+
+Applying this via Schur product $P_{xy} \leftarrow P_{xy} \odot L_{xy}$ eliminates long-distance noise and prevents filter divergence.
 
 ## Testing & Quality Assurance
 
 Run the test suite:
+
 ```bash
 pytest
 ```
 
 Run code formatting and linting:
+
 ```bash
 ruff check .
 ```
+
 All code strictly follows Google Python docstring conventions, strict static typing, and PEP-8 line limits.
