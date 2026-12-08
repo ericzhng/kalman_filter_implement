@@ -127,5 +127,3 @@ __all__ = [
     "whiteness_test",
     "wrap_angle",
 ]
-
-

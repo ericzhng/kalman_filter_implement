@@ -184,7 +184,6 @@ class AttitudeHeadingModel(NonlinearModel):
                 [-self.gravity * s_t, self.gravity * c_t * s_p, self.gravity * c_t * c_p]
             )
 
-
             # Magnetic field in body frame
             mN, _, mD = self.mag_ref
             h_mag = np.array(

@@ -133,7 +133,6 @@ class DynamicHedgeRatioFilter:
         S = float((H_t @ P_pred @ H_t.T)[0, 0] + self.R)
         K = (P_pred @ H_t.T) / S
 
-
         self.state_mean = x_pred + (K * spread).ravel()
         IKH = np.eye(2) - K @ H_t
         self.state_cov = IKH @ P_pred @ IKH.T + (K * self.R) @ K.T

@@ -93,7 +93,6 @@ class Lorenz96Model(NonlinearModel):
         ip1 = np.roll(x, -1)
         return (ip1 - im2) * im1 - x + self.forcing
 
-
     def _propagate_rk4(self, x: FloatArray, u: FloatArray | None = None) -> FloatArray:
         r"""Advances state by dt using classical Runge-Kutta 4th order integration."""
         dt = self.dt

@@ -68,7 +68,6 @@ def rts_smooth(
             filtered_x = filter_result.filtered_means[k]
             F_k = np.asarray(model.state_jacobian(filtered_x, u_k), dtype=float)
 
-
         P_pred_next = filter_result.predicted_covs[k + 1]
         P_filt_curr = filter_result.filtered_covs[k]
 

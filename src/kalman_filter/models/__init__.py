@@ -45,4 +45,3 @@ __all__ = [
     "random_walk_model",
     "wrap_angle",
 ]
-

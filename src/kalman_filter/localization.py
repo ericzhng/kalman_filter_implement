@@ -44,13 +44,7 @@ def gaspari_cohn(distances: FloatArray, cutoff: float) -> FloatArray:
     # Region 1: 0 <= r <= 1
     mask1 = (r >= 0.0) & (r <= 1.0)
     r1 = r[mask1]
-    rho[mask1] = (
-        1.0
-        - (5.0 / 3.0) * r1**2
-        + (5.0 / 8.0) * r1**3
-        + 0.5 * r1**4
-        - 0.25 * r1**5
-    )
+    rho[mask1] = 1.0 - (5.0 / 3.0) * r1**2 + (5.0 / 8.0) * r1**3 + 0.5 * r1**4 - 0.25 * r1**5
 
     # Region 2: 1 < r <= 2
     mask2 = (r > 1.0) & (r <= 2.0)

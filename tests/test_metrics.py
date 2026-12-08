@@ -61,7 +61,6 @@ def test_autocorrelation_and_whiteness() -> None:
     assert corrs[0] == 1.0
     assert np.all(np.abs(corrs[1:]) < 0.1)
 
-
     # Colored / autoregressive noise AR(1)
     colored = np.zeros(1000)
     for i in range(1, 1000):

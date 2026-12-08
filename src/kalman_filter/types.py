@@ -185,4 +185,3 @@ class SmootherResult:
             "smoothed_covs": self.smoothed_covs,
             "smoother_gains": self.smoother_gains,
         }
-

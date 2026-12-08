@@ -31,4 +31,3 @@ __all__ = [
     "gaspari_cohn",
     "rts_smooth",
 ]
-

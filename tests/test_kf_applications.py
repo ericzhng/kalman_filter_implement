@@ -88,7 +88,6 @@ def test_dynamic_hedge_ratio_pairs_trading() -> None:
     assert len(spreads) == T
 
 
-
 def test_linear_forecast_assimilation_meteorology() -> None:
     r"""Checks linear advection-diffusion atmospheric forecast assimilation."""
     model = LinearForecastAssimilationModel(
