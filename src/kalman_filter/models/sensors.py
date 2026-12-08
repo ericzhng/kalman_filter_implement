@@ -54,7 +54,7 @@ def bearing_residual(
     Returns:
         Innovation vector with angles wrapped to :math:`[-\pi, \pi)`.
     """
-    res = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
+    res: FloatArray = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
     if angle_indices is not None and len(angle_indices) > 0:
         res = res.copy()
         idx = list(angle_indices)
@@ -86,7 +86,7 @@ class SensorStream:
             Measurement dimension.
         """
         vals = np.atleast_2d(self.values)
-        return vals.shape[1]
+        return int(vals.shape[1])
 
 
 def merge_sensor_streams(
@@ -128,7 +128,7 @@ def merge_sensor_streams(
 
     total_channels = sum(s.meas_dim for s in streams)
     measurements = np.full((T, total_channels), np.nan)
-    r_diag_list = []
+    r_diag_list: list[float] = []
 
     channel_offset = 0
     for s in streams:

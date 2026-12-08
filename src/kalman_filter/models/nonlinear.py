@@ -70,7 +70,7 @@ class NonlinearModel:
         Returns:
             The state dimension.
         """
-        return self.Q.shape[0]
+        return int(self.Q.shape[0])
 
     @property
     def meas_dim(self) -> int:
@@ -79,7 +79,7 @@ class NonlinearModel:
         Returns:
             The measurement dimension.
         """
-        return self.R.shape[0]
+        return int(self.R.shape[0])
 
     def propagate(self, x: FloatArray, u: FloatArray | None = None) -> FloatArray:
         r"""Applies ``f(x, u)``.

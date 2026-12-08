@@ -40,7 +40,9 @@ def rmse(estimate: FloatArray, truth: FloatArray) -> FloatArray:
     Returns:
         RMSE per component, shape ``(d,)``; NaN entries are ignored.
     """
-    return np.sqrt(np.nanmean((np.asarray(estimate) - np.asarray(truth)) ** 2, axis=0))
+    error = np.asarray(estimate) - np.asarray(truth)
+    result: FloatArray = np.sqrt(np.nanmean(error**2, axis=0))
+    return result
 
 
 def mae(estimate: FloatArray, truth: FloatArray) -> FloatArray:
@@ -53,7 +55,8 @@ def mae(estimate: FloatArray, truth: FloatArray) -> FloatArray:
     Returns:
         MAE per component, shape ``(d,)``; NaN entries are ignored.
     """
-    return np.nanmean(np.abs(np.asarray(estimate) - np.asarray(truth)), axis=0)
+    result: FloatArray = np.nanmean(np.abs(np.asarray(estimate) - np.asarray(truth)), axis=0)
+    return result
 
 
 def nees(means: FloatArray, covs: FloatArray, truth: FloatArray) -> FloatArray:
@@ -71,7 +74,8 @@ def nees(means: FloatArray, covs: FloatArray, truth: FloatArray) -> FloatArray:
         NEES per step, shape ``(T,)``.
     """
     err = np.asarray(means) - np.asarray(truth)
-    return np.einsum("ti,ti->t", err, np.linalg.solve(covs, err[..., None])[..., 0])
+    result: FloatArray = np.einsum("ti,ti->t", err, np.linalg.solve(covs, err[..., None])[..., 0])
+    return result
 
 
 def chi2_consistency_test(
@@ -124,7 +128,7 @@ def chi2_consistency_test(
             c0, c1, c2 = 2.515517, 0.802853, 0.010328
             d1, d2, d3 = 1.432788, 0.189269, 0.001308
             xp = r - (c0 + c1 * r + c2 * r**2) / (1.0 + d1 * r + d2 * r**2 + d3 * r**3)
-            return -xp if p < 0.5 else xp
+            return float(-xp if p < 0.5 else xp)
 
         z_low = _norm_ppf(0.5 * alpha)
         z_high = _norm_ppf(1.0 - 0.5 * alpha)
@@ -132,7 +136,7 @@ def chi2_consistency_test(
         # Wilson-Hilferty approximation for Chi-Square distribution
         def _wh_chi2(z: float, k: float) -> float:
             term = 1.0 - 2.0 / (9.0 * k) + z * np.sqrt(2.0 / (9.0 * k))
-            return max(0.0, k * (term**3))
+            return float(max(0.0, k * (term**3)))
 
         low_chi2 = _wh_chi2(z_low, total_dof)
         high_chi2 = _wh_chi2(z_high, total_dof)

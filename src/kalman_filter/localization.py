@@ -66,4 +66,5 @@ def gaspari_cohn(distances: FloatArray, cutoff: float) -> FloatArray:
     )
 
     # Region 3: r > 2 remains 0.0
-    return np.clip(rho, 0.0, 1.0)
+    clipped: FloatArray = np.clip(rho, 0.0, 1.0)
+    return clipped

@@ -41,7 +41,7 @@ class GaussianState:
         Returns:
             State dimension ``n``.
         """
-        return self.mean.shape[0]
+        return int(self.mean.shape[0])
 
     @property
     def std(self) -> FloatArray:
@@ -85,7 +85,7 @@ class FilterResult:
         Returns:
             Number of steps.
         """
-        return self.filtered_means.shape[0]
+        return int(self.filtered_means.shape[0])
 
     @property
     def state_dim(self) -> int:
@@ -94,7 +94,7 @@ class FilterResult:
         Returns:
             Dimension of state vector.
         """
-        return self.filtered_means.shape[1]
+        return int(self.filtered_means.shape[1])
 
     @property
     def meas_dim(self) -> int:
@@ -103,7 +103,7 @@ class FilterResult:
         Returns:
             Total number of measurement channels.
         """
-        return self.innovations.shape[1]
+        return int(self.innovations.shape[1])
 
     @property
     def filtered_stds(self) -> FloatArray:
@@ -153,7 +153,7 @@ class SmootherResult:
         Returns:
             Number of steps.
         """
-        return self.smoothed_means.shape[0]
+        return int(self.smoothed_means.shape[0])
 
     @property
     def state_dim(self) -> int:
@@ -162,7 +162,7 @@ class SmootherResult:
         Returns:
             State dimension.
         """
-        return self.smoothed_means.shape[1]
+        return int(self.smoothed_means.shape[1])
 
     @property
     def smoothed_stds(self) -> FloatArray:

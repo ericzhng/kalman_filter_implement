@@ -81,7 +81,7 @@ class RadarTrackingModel(LinearModel):
                 [q13, q23, q33],
             ]
         )
-        Q = np.kron(Q_block, eye)
+        Q = np.asarray(np.kron(Q_block, eye), dtype=float)
 
         # Measurement matrix H and noise covariance R
         pos_H = np.block([eye, np.zeros((dim, 2 * dim))])

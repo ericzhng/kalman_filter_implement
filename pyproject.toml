@@ -26,6 +26,10 @@ python_version = "3.12"
 strict = true
 mypy_path = "src"
 
+[[tool.mypy.overrides]]
+module = "scipy.*"
+ignore_missing_imports = true
+
 [tool.ruff]
 line-length = 100
 src = ["src", "tests", "examples"]

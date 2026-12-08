@@ -85,7 +85,7 @@ class DynamicHedgeRatioFilter:
         self.state_mean = np.array([initial_alpha, initial_beta], dtype=float)
         self.state_cov = p0_diag * np.eye(2)
 
-        if np.isscalar(delta):
+        if np.ndim(delta) == 0:
             self.Q = float(delta) * np.eye(2)
         else:
             self.Q = np.atleast_2d(np.asarray(delta, dtype=float))

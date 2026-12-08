@@ -188,7 +188,7 @@ def coordinated_turn_model(
             return jac
 
         def res_fn(z: FloatArray, z_pred: FloatArray) -> FloatArray:
-            nu = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
+            nu: FloatArray = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
             nu[1::2] = wrap_angle(nu[1::2])
             return nu
 

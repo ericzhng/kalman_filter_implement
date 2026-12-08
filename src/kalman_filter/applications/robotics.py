@@ -86,7 +86,7 @@ class WheeledRobotSlipModel(NonlinearModel):
             return x[:3]
 
         def res_pose(z: FloatArray, z_pred: FloatArray) -> FloatArray:
-            nu = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
+            nu: FloatArray = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
             nu[2] = wrap_angle(nu[2])
             return nu
 
@@ -201,7 +201,7 @@ class EKFSLAMModel(NonlinearModel):
             return H
 
         def res_slam(z: FloatArray, z_pred: FloatArray) -> FloatArray:
-            nu = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
+            nu: FloatArray = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
             nu[1::2] = wrap_angle(nu[1::2])
             return nu
 

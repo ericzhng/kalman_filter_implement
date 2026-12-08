@@ -112,7 +112,7 @@ class SphericalRadarTrackingModel(NonlinearModel):
             return H
 
         def res_spherical(z: FloatArray, z_pred: FloatArray) -> FloatArray:
-            nu = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
+            nu: FloatArray = np.asarray(z, dtype=float) - np.asarray(z_pred, dtype=float)
             nu[1] = wrap_angle(nu[1])  # Azimuth
             nu[2] = wrap_angle(nu[2])  # Elevation
             return nu

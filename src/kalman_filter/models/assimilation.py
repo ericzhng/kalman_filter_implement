@@ -105,7 +105,8 @@ class Lorenz96Model(NonlinearModel):
 
     def _measure_obs(self, x: FloatArray) -> FloatArray:
         r"""Observes the state at the specified network stations."""
-        return x[self.obs_idx]
+        observed: FloatArray = x[self.obs_idx]
+        return observed
 
     def _h_jacobian(self, x: FloatArray) -> FloatArray:
         r"""Constant measurement Jacobian matrix."""
@@ -123,7 +124,8 @@ class Lorenz96Model(NonlinearModel):
         D = self.dim
         idx = np.arange(D)
         diff = np.abs(idx[:, None] - idx[None, :])
-        return np.minimum(diff, D - diff).astype(float)
+        distances: FloatArray = np.minimum(diff, D - diff).astype(float)
+        return distances
 
     def compute_localization_matrix(self, cutoff_radius: float) -> FloatArray:
         r"""Generates a Gaspari-Cohn spatial cross-localization matrix :math:`\rho_{xy}`.
@@ -214,7 +216,8 @@ class Lorenz63Model(NonlinearModel):
 
     def _measure(self, x: FloatArray) -> FloatArray:
         r"""Observes selected state channels."""
-        return x[self.obs_channels]
+        observed: FloatArray = x[self.obs_channels]
+        return observed
 
     def _h_jacobian(self, x: FloatArray) -> FloatArray:
         r"""Linear measurement Jacobian."""

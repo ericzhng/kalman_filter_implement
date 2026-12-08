@@ -65,7 +65,7 @@ class LinearModel:
         Returns:
             The state dimension.
         """
-        return self.F.shape[0]
+        return int(self.F.shape[0])
 
     @property
     def meas_dim(self) -> int:
@@ -74,7 +74,7 @@ class LinearModel:
         Returns:
             The measurement dimension.
         """
-        return self.H.shape[0]
+        return int(self.H.shape[0])
 
     def propagate(self, x: FloatArray, u: FloatArray | None = None) -> FloatArray:
         r"""Applies ``F x + B u``.

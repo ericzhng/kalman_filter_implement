@@ -99,11 +99,6 @@ class IteratedExtendedKalmanFilter(BaseFilter):
         P_prior = self.P.copy()
         eta = x_prior.copy()
 
-        H_last = None
-        K_last = None
-        S_last = None
-        nu_last = None
-
         for _ in range(self.max_iter):
             H_all = self.model.measurement_jacobian(eta)
             H = H_all[observed]
@@ -117,21 +112,16 @@ class IteratedExtendedKalmanFilter(BaseFilter):
             eta_next = x_prior + K @ (nu - H @ (x_prior - eta))
             diff = np.linalg.norm(eta_next - eta)
             eta = eta_next
-            H_last = H
-            K_last = K
-            S_last = S
-            nu_last = nu
-
             if diff < self.tol:
                 break
 
         # Joseph-form covariance update using final linearization
         eye = np.eye(self.model.state_dim)
-        IKH = eye - K_last @ H_last
+        IKH = eye - K @ H
         self.x = eta
-        self.P = IKH @ P_prior @ IKH.T + K_last @ R @ K_last.T
+        self.P = IKH @ P_prior @ IKH.T + K @ R @ K.T
         self.P = 0.5 * (self.P + self.P.T)
 
-        self.last_innovation[observed] = nu_last
-        self.last_nis = float(nu_last @ np.linalg.solve(S_last, nu_last))
+        self.last_innovation[observed] = nu
+        self.last_nis = float(nu @ np.linalg.solve(S, nu))
         return self.state
