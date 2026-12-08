@@ -206,3 +206,35 @@ def test_enkf_localization_rejects_correlated_noise() -> None:
     model = LinearModel(F=np.eye(2), H=np.eye(2), Q=np.eye(2), R=[[1.0, 0.5], [0.5, 1.0]])
     with pytest.raises(ValueError, match="diagonal R"):
         EnsembleKalmanFilter(model, np.zeros(2), np.eye(2), localization_matrix=np.ones((2, 2)))
+
+
+def test_rts_smoother_uses_the_control_of_each_transition() -> None:
+    r"""Smoothing a control-dependent linear system must match exact Gaussian conditioning."""
+    gains = np.array([1.0, 1.5, 0.5, 2.0, 0.8, 1.2])  # x_k = u_k * x_{k-1} + w
+    T, q, r = len(gains), 0.2, 0.5
+    model = NonlinearModel(
+        f=lambda x, u: u[0] * x,
+        h=lambda x: x,
+        Q=np.array([[q]]),
+        R=np.array([[r]]),
+        f_jac=lambda x, u: np.array([[u[0]]]),
+    )
+    z = np.array([1.0, 2.0, 0.5, 1.5, 1.0, 0.8])[:, None]
+    controls = gains[:, None]
+
+    result = ExtendedKalmanFilter(model, np.zeros(1), np.eye(1)).run(z, controls=controls)
+    smoothed = rts_smooth(result, model, controls=controls)
+
+    # Joint prior of x_1..x_T, built from the independent sources [x_0, w_1..w_T].
+    A = np.zeros((T, T + 1))
+    row = np.eye(T + 1)[0]
+    for k in range(T):
+        row = gains[k] * row + np.eye(T + 1)[k + 1]
+        A[k] = row
+    prior = A @ np.diag([1.0] + [q] * T) @ A.T
+    gain = np.linalg.solve(prior + r * np.eye(T), prior).T
+
+    np.testing.assert_allclose(smoothed.smoothed_means[:, 0], gain @ z[:, 0], rtol=0.0, atol=1e-9)
+    np.testing.assert_allclose(
+        smoothed.smoothed_covs[:, 0, 0], np.diag(prior - gain @ prior), rtol=0.0, atol=1e-9
+    )
