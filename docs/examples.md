@@ -8,6 +8,12 @@ python examples/lorenz96_assimilation.py
 python examples/linear_multichannel.py
 python examples/nonlinear_multichannel.py
 python examples/lorenz63_benchmark.py
+python examples/radar_tracking_smoothing.py
+python examples/finance_trend_hedging.py
+python examples/signal_forecast_assimilation.py
+python examples/navigation_fusion.py
+python examples/robotics_slip_slam.py
+python examples/aerospace_tracking.py
 ```
 
 Requires `matplotlib` (`pip install -e ".[examples]"`).
@@ -74,3 +80,85 @@ Demonstrates:
 [`examples/lorenz63_benchmark.py`](../examples/lorenz63_benchmark.py)
 
 The classic 3D chaotic attractor ($\sigma=10, \rho=28, \beta=8/3$). States $x$ and $z$ are observed with 10% dropouts; $y$ is unobserved. A 20-run Monte Carlo study compares the EKF against EnKF with varying ensemble sizes ($N = 10, 20, 50, 200$), proving that EnKF yields superior calibration on chaotic nonlinear dynamics.
+
+---
+
+## Application Model Examples
+
+Sections 6-11 each exercise one module of `kalman_filter.applications`. Figures quoted below
+come from the fixed seeds in the scripts; they illustrate behaviour on these scenarios and are
+not a general ranking of the filters.
+
+> **Angle states:** the application models wrap angles to $[-\pi, \pi)$, but the UKF, EnKF and
+> RTS smoother average and subtract them linearly. The navigation and robotics scenarios keep
+> headings and bearings away from $\pm\pi$; do the same, or add circular statistics, before
+> reusing these scripts on trajectories that cross it.
+
+## 6. 3D Radar Tracking Through an Outage
+
+[`examples/radar_tracking_smoothing.py`](../examples/radar_tracking_smoothing.py): `create_3d_radar_tracker` with a 6 s loss of detections.
+
+| Estimator | Mean position RMSE [m] |
+|---|---|
+| Raw detections (outside the outage) | 9.81 |
+| KF | 4.30 |
+| EnKF (300 members) | 4.34 |
+| RTS smoother | 0.90 |
+
+## 7. Trend Extraction and Pairs Trading
+
+[`examples/finance_trend_hedging.py`](../examples/finance_trend_hedging.py)
+
+- `LocalLinearTrendModel`: level RMSE 2.01 (observed), 0.72 (KF), 0.46 (RTS).
+- `DynamicHedgeRatioFilter` matches a generic `KalmanFilter` whose `H` is rewritten each step,
+  which makes `rts_smooth` and the EnKF available for the same regression.
+- The hedge ratio keeps an offset of roughly 0.1: prices stay far from zero, so intercept and
+  slope are nearly collinear. Smoothing barely helps, because this is an identifiability limit.
+
+## 8. Signal Denoising and Forecast Assimilation
+
+[`examples/signal_forecast_assimilation.py`](../examples/signal_forecast_assimilation.py)
+
+- `HarmonicSignalModel`: RMSE 0.48 (noisy), 0.11 (KF), 0.07 (RTS), with white innovations.
+- `LinearForecastAssimilationModel`: the model is linear, so the KF is the exact reference.
+  Field RMSE is 0.166 (KF) against 0.242, 0.191 and 0.173 for EnKFs with 20, 80 and 320 members.
+  Gaspari-Cohn localization brings the 20-member filter to 0.179.
+
+## 9. GPS/IMU Navigation and Attitude Estimation
+
+[`examples/navigation_fusion.py`](../examples/navigation_fusion.py)
+
+- `GPSIMUNavigationModel` (50 Hz IMU, 1 Hz GPS, 8 s outage): position RMSE 1.39 m (EKF),
+  1.43 m (UKF), 0.75 m (RTS). The UKF gains nothing on this mildly nonlinear problem.
+- `AttitudeHeadingModel` from a badly wrong start: angle RMSE 0.021 rad (EKF), 0.008 rad
+  (IEKF), 0.009 rad (UKF). The difference is mainly in how fast they converge.
+
+## 10. Wheel Slip and SLAM
+
+[`examples/robotics_slip_slam.py`](../examples/robotics_slip_slam.py)
+
+- `WheeledRobotSlipModel`: a 30 % left-wheel slip appears at 10 s. EKF, UKF and EnKF all
+  recover it with a slip RMSE of 0.033.
+- `EKFSLAMModel` with a limited field of view (unseen landmarks are `NaN`):
+
+| Filter | Pose RMSE [m] | Final map RMSE [m] |
+|---|---|---|
+| EKF | 0.40 | 0.61 |
+| UKF | 0.34 | 0.53 |
+| IEKF | 0.12 | 0.17 |
+
+## 11. Spherical Radar and Drone Flight
+
+[`examples/aerospace_tracking.py`](../examples/aerospace_tracking.py)
+
+- `SphericalRadarTrackingModel`, 30 trials, precise sensor and a 150 m prior (median position
+  error in metres):
+
+| Filter | After first update | RMSE over 5 s |
+|---|---|---|
+| EKF | 89.1 | 15.8 |
+| UKF | 55.4 | 11.7 |
+| IEKF | 1.4 | 0.6 |
+
+- `DroneFlightModel` with 30 % dropouts and a 3 s blackout: EKF, UKF and EnKF agree
+  (about 0.20 m); the RTS smoother reaches 0.16 m.

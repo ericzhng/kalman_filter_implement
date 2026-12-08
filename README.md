@@ -132,3 +132,9 @@ enkf_result = enkf.run(z)
 - `examples/linear_multichannel.py`: Multi-sensor fusion with asynchronous dropouts (KF vs EKF vs EnKF).
 - `examples/nonlinear_multichannel.py`: Coordinated-turn vehicle tracking with range-bearing stations and bearing residual wrapping.
 - `examples/lorenz63_benchmark.py`: Monte-Carlo benchmark comparing EKF vs EnKF on the 3D Lorenz attractor.
+- `examples/radar_tracking_smoothing.py`: 3D radar tracking through an outage (KF vs EnKF vs RTS).
+- `examples/finance_trend_hedging.py`: Local linear trend smoothing and dynamic hedge ratio estimation.
+- `examples/signal_forecast_assimilation.py`: Harmonic denoising and advection-diffusion assimilation (KF vs EnKF vs localized EnKF).
+- `examples/navigation_fusion.py`: GPS/IMU fusion and attitude estimation (EKF, IEKF, UKF, RTS).
+- `examples/robotics_slip_slam.py`: Wheel-slip detection and SLAM (EKF, IEKF, UKF, EnKF).
+- `examples/aerospace_tracking.py`: Spherical radar acquisition and drone flight (EKF, IEKF, UKF, EnKF, RTS).
