@@ -21,6 +21,7 @@ Copyright: (c) 2026 Hui Zhang. All rights reserved.
 import logging
 
 import numpy as np
+from numpy.typing import NDArray
 
 from kalman_filter.filters.base import BaseFilter
 from kalman_filter.localization import gaspari_cohn
@@ -32,12 +33,15 @@ logger = logging.getLogger(__name__)
 __all__ = ["EnsembleKalmanFilter", "gaspari_cohn"]
 
 
-
 class EnsembleKalmanFilter(BaseFilter):
     r"""Stochastic EnKF with perturbed observations and spatial covariance localization.
 
     Missing channels (NaN) are skipped as in the other filters. Only ``propagate``,
     ``measure`` and ``residual`` of the model are used, so Jacobians are never required.
+
+    With localization, channels are assimilated one at a time. The innovation variance is
+    then a scalar, so tapering the gain stays consistent even when ``m`` exceeds ``N``.
+    This needs a diagonal ``R`` and evaluates ``measure`` once per member and channel.
 
     Args:
         model: State-space model providing ``propagate``, ``measure``, ``Q``, ``R``.
@@ -51,9 +55,9 @@ class EnsembleKalmanFilter(BaseFilter):
             (e.g., computed via :func:`gaspari_cohn`) to eliminate spurious long-range correlations.
 
     Raises:
-        ValueError: If ``n_members < 2``, ``inflation < 1``, or localization matrix shape invalid.
+        ValueError: If ``n_members < 2``, ``inflation < 1``, the localization matrix shape is
+            invalid, or localization is requested with a non-diagonal ``R``.
     """
-
 
     def __init__(
         self,
@@ -79,6 +83,8 @@ class EnsembleKalmanFilter(BaseFilter):
                 raise ValueError(
                     f"localization_matrix must be shape ({model.state_dim}, {model.meas_dim})"
                 )
+            if np.any(model.R - np.diag(np.diag(model.R))):
+                raise ValueError("localization requires a diagonal R")
             self.localization_matrix: FloatArray | None = loc
         else:
             self.localization_matrix = None
@@ -127,12 +133,42 @@ class EnsembleKalmanFilter(BaseFilter):
         self._sync()
         return self.state
 
+    def _serial_update(
+        self,
+        z_pert: FloatArray,
+        predicted: FloatArray,
+        observed: NDArray[np.intp],
+        taper: FloatArray,
+    ) -> None:
+        r"""Assimilates the observed channels one at a time with a tapered gain.
+
+        Args:
+            z_pert: Perturbed measurements per member, shape ``(N, m)``.
+            predicted: ``h(x_i)`` for the prior ensemble, shape ``(N, m)``.
+            observed: Indices of the available channels.
+            taper: Localization matrix, shape ``(n, m)``.
+        """
+        N = self.ensemble.shape[0]
+        for count, j in enumerate(observed):
+            if count:  # the previous channel moved the ensemble
+                predicted = np.array([self.model.measure(x) for x in self.ensemble])
+            b = predicted[:, j] - predicted[:, j].mean()
+            A = self.ensemble - self.ensemble.mean(axis=0)
+            variance = b @ b / (N - 1) + self.model.R[j, j]
+            gain = taper[:, j] * (A.T @ b / (N - 1)) / variance
+            nu_i = np.array(
+                [self.model.residual(zp, yp)[j] for zp, yp in zip(z_pert, predicted, strict=True)]
+            )
+            self.ensemble = self.ensemble + np.outer(nu_i, gain)
+
     def update(self, z: FloatArray) -> GaussianState:
         r"""Fuses a measurement using perturbed observations, ignoring NaN channels.
 
         Each member is updated with ``K (z + v_i - h(x_i))``, ``v_i ~ N(0, R)``, where the
         gain ``K = P_xy (P_yy + R)^-1`` is built from ensemble cross-covariances.
-        If ``localization_matrix`` is set, ``P_xy`` is tapered by Schur product.
+        If ``localization_matrix`` is set, channels are processed serially and each gain
+        column is tapered by Schur product. ``last_innovation`` and ``last_nis`` always
+        refer to the prior ensemble.
 
         Args:
             z: Measurement, shape ``(m,)``; NaN marks a missing channel.
@@ -151,24 +187,24 @@ class EnsembleKalmanFilter(BaseFilter):
         R = self.model.R[np.ix_(observed, observed)]
         Y_full = np.array([self.model.measure(x) for x in self.ensemble])
         Y = Y_full[:, observed]
-        A = self.ensemble - self.ensemble.mean(axis=0)
         B = Y - Y.mean(axis=0)
-        Pxy = A.T @ B / (N - 1)
-
-        # Apply spatial localization if provided
-        if self.localization_matrix is not None:
-            Pxy = Pxy * self.localization_matrix[:, observed]
-
         S = B.T @ B / (N - 1) + R
-        K = np.linalg.solve(S, Pxy.T).T
 
         v = self.rng.multivariate_normal(np.zeros(observed.size), R, size=N, method="eigh")
         z_pert = np.tile(z, (N, 1))
         z_pert[:, observed] += v
-        nu_i = np.array(
-            [self.model.residual(zp, yp)[observed] for zp, yp in zip(z_pert, Y_full, strict=True)]
-        )
-        self.ensemble = self.ensemble + nu_i @ K.T
+        if self.localization_matrix is None:
+            A = self.ensemble - self.ensemble.mean(axis=0)
+            K = np.linalg.solve(S, B.T @ A / (N - 1)).T
+            nu_i = np.array(
+                [
+                    self.model.residual(zp, yp)[observed]
+                    for zp, yp in zip(z_pert, Y_full, strict=True)
+                ]
+            )
+            self.ensemble = self.ensemble + nu_i @ K.T
+        else:
+            self._serial_update(z_pert, Y_full, observed, self.localization_matrix)
         if self.inflation > 1.0:
             mean = self.ensemble.mean(axis=0)
             self.ensemble = mean + np.sqrt(self.inflation) * (self.ensemble - mean)
@@ -178,4 +214,3 @@ class EnsembleKalmanFilter(BaseFilter):
         self.last_innovation[observed] = nu
         self.last_nis = float(nu @ np.linalg.solve(S, nu))
         return self.state
-

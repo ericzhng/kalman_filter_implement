@@ -89,6 +89,10 @@ $$
 
 Applying this via Schur product $P_{xy} \leftarrow P_{xy} \odot L_{xy}$ eliminates long-distance noise and prevents filter divergence.
 
+`EnsembleKalmanFilter` applies the taper channel by channel (serial assimilation), so it needs a
+diagonal $R$ and calls `measure` $N \cdot m$ times per update. Without localization the channels
+are assimilated jointly.
+
 ## Testing & Quality Assurance
 
 Run the test suite:

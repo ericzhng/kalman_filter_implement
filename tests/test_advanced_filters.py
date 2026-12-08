@@ -15,6 +15,7 @@ from kalman_filter import (
     ExtendedKalmanFilter,
     IteratedExtendedKalmanFilter,
     KalmanFilter,
+    LinearForecastAssimilationModel,
     LinearModel,
     NonlinearModel,
     UnscentedKalmanFilter,
@@ -135,3 +136,73 @@ def test_enkf_with_localization() -> None:
     res = enkf.run(z)
     assert res.filtered_means.shape == (50, 4)
     assert not np.any(np.isnan(res.filtered_means))
+
+
+def test_enkf_localization_stable_with_more_observations_than_members() -> None:
+    r"""Regression: tapering only ``P_xy`` of a joint update diverged when ``m > N``."""
+    num_grid = 80
+    model = LinearForecastAssimilationModel(
+        num_grid=num_grid,
+        dt=0.5,
+        advection_velocity=0.5,
+        diffusion_coeff=0.2,
+        process_std=0.1,
+        obs_std=0.3,
+    )
+    cells = np.arange(num_grid)
+    states, z = simulate(model, np.sin(4 * np.pi * cells / num_grid), 100, np.random.default_rng(5))
+    gap = np.abs(cells[:, None] - model.obs_idx[None, :])
+    taper = gaspari_cohn(np.minimum(gap, num_grid - gap), cutoff=6.0)
+    x0, P0 = np.zeros(num_grid), np.eye(num_grid)
+
+    def field_rmse(estimator: KalmanFilter | EnsembleKalmanFilter) -> float:
+        error = estimator.run(z).filtered_means[20:] - states[21:]
+        return float(np.sqrt(np.mean(error**2)))
+
+    exact = field_rmse(KalmanFilter(model, x0, P0))
+    plain = field_rmse(
+        EnsembleKalmanFilter(model, x0, P0, n_members=20, rng=np.random.default_rng(6))
+    )
+    localized = field_rmse(
+        EnsembleKalmanFilter(
+            model,
+            x0,
+            P0,
+            n_members=20,
+            rng=np.random.default_rng(6),
+            localization_matrix=taper,
+        )
+    )
+    assert localized < plain
+    assert localized < 1.2 * exact
+
+
+def test_enkf_localized_update_matches_kf_without_tapering() -> None:
+    r"""An all-ones taper and a large ensemble must reproduce the Kalman filter."""
+    model = _linear_cv_model()
+    _, z = simulate(
+        model,
+        np.array([0.0, 0.0, 1.0, 1.0]),
+        30,
+        np.random.default_rng(3),
+        dropout=np.array([0.3, 0.3]),
+    )
+    x0, P0 = np.zeros(4), np.eye(4)
+    kf = KalmanFilter(model, x0, P0).run(z)
+    enkf = EnsembleKalmanFilter(
+        model,
+        x0,
+        P0,
+        n_members=5000,
+        rng=np.random.default_rng(4),
+        localization_matrix=np.ones((4, 2)),
+    ).run(z)
+    np.testing.assert_allclose(enkf.filtered_means, kf.filtered_means, rtol=0.0, atol=0.1)
+    np.testing.assert_allclose(enkf.filtered_covs, kf.filtered_covs, rtol=0.0, atol=0.05)
+
+
+def test_enkf_localization_rejects_correlated_noise() -> None:
+    r"""Channel-by-channel assimilation is only valid for a diagonal ``R``."""
+    model = LinearModel(F=np.eye(2), H=np.eye(2), Q=np.eye(2), R=[[1.0, 0.5], [0.5, 1.0]])
+    with pytest.raises(ValueError, match="diagonal R"):
+        EnsembleKalmanFilter(model, np.zeros(2), np.eye(2), localization_matrix=np.ones((2, 2)))

@@ -176,6 +176,14 @@ where $\odot$ is the Hadamard (elementwise) product and $\rho_{xy}(r)$ is the di
 tapering weight that transitions smoothly from $1$ at spatial distance $r = 0$ to exactly $0$ at
 $r \ge 2c$ ($c$ is the localization half-width), preventing filter divergence in spatial data assimilation.
 
+Tapering $P_{xy}$ alone is inconsistent with an untapered $P_{yy} + R$ and can diverge when $m > N$.
+The localized update therefore assimilates the channels serially (Houtekamer & Mitchell 2001), which
+requires a diagonal $R$. For each channel $j$ the innovation variance is a scalar:
+
+$$
+K_j = \rho_{xy,j} \odot \frac{P_{x y_j}}{P_{y_j y_j} + R_{jj}}
+$$
+
 ---
 
 ## 5. Rauch-Tung-Striebel (RTS) Smoothing

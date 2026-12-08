@@ -36,7 +36,7 @@ The canonical benchmark for numerical weather prediction (Lorenz 1996). 40 coupl
 
 Only 20 of the 40 variables are observed with noisy sensors. An ensemble of size $N = 20 \ll 40$ is used to assimilate measurements:
 - **Standard EnKF**: Spurious sample cross-correlations at long physical distances cause severe filter divergence (mean RMSE $\approx 2.88$).
-- **Localized EnKF**: The Gaspari-Cohn spatial tapering matrix (`model.compute_localization_matrix(cutoff_radius=4.0)`) cuts off spurious correlations, stabilizing the filter and reducing mean RMSE to $\approx 0.53$ (an 81% error reduction).
+- **Localized EnKF**: The Gaspari-Cohn spatial tapering matrix (`model.compute_localization_matrix(cutoff_radius=4.0)`) cuts off spurious correlations, stabilizing the filter and reducing mean RMSE to $\approx 0.45$ (an 84% error reduction).
 
 ---
 
